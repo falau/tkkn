@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TKKN.EXE · 特訓</title>
+<link rel="icon" href="data:image/x-icon;base64,ICON_BASE64">
+<style>
+*{box-sizing:border-box}
+:root{--silver:#c0c0c0;--raised:inset 1px 1px #fff,inset -1px -1px #111,inset 2px 2px #dfdfdf,inset -2px -2px #808080;--inset:inset 1px 1px #808080,inset -1px -1px white,inset 2px 2px #111,inset -2px -2px #dfdfdf}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#007d7d;background-image:repeating-linear-gradient(135deg,#008484 0 1px,transparent 1px 3px);color:#101010;display:grid;place-items:center;font:14px Tahoma,Arial,sans-serif;user-select:none}
+.window,button,select{background:var(--silver);box-shadow:var(--raised);border:0;color:inherit;font:inherit;border-radius:0}
+.window{padding:5px;box-shadow:var(--raised),2px 3px 0 #003c3c66}
+button,select{cursor:pointer;min-height:29px;padding:4px 12px}
+button:active,.pressed{box-shadow:var(--inset);padding:5px 11px 3px 13px}
+button:focus-visible,select:focus-visible{outline:1px dotted black;outline-offset:-5px}
+button,canvas{touch-action:none}
+main{width:min(814px,96vw,calc((100vh - 138px)*4/3 + 14px));width:min(814px,96vw,calc((100dvh - 138px)*4/3 + 14px))}
+header{background:linear-gradient(100deg,#000080 0%,#143f9b 50%,#1084d0 100%);height:30px;color:white;font:bold 15px Tahoma,Arial,sans-serif;display:flex;align-items:center;padding:0 4px;gap:4px}
+header img{width:22px;height:22px;image-rendering:pixelated;margin-right:3px}
+header strong{flex:1}
+header button{min-height:21px;height:21px;width:23px;padding:0;color:black;font:bold 15px Arial}
+header button:active{padding:1px 0 0 1px}
+#expand:before{content:"";display:inline-block;width:11px;height:8px;border:2px solid black;border-top:4px solid black;vertical-align:middle}
+#expand[aria-pressed=true]:before{width:8px;height:6px;box-shadow:2px -2px silver,4px -4px black}
+.display{box-shadow:var(--inset);padding:2px;margin:5px 0 0}
+canvas{display:block;width:100%;height:auto;background:black;image-rendering:pixelated;cursor:pointer}
+footer,.hint,#action,.controls{display:flex;align-items:center}
+footer{padding:6px 2px 2px;gap:12px;justify-content:space-between}
+#action{gap:9px;min-width:109px;justify-content:center;font-weight:bold}
+#symbol{width:0;height:0;border-left:10px solid #006600;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#action.playing #symbol{width:10px;height:12px;border:0;border-left:4px solid navy;border-right:4px solid navy}
+.controls{gap:20px;font-size:13px}
+.hint{gap:6px}
+kbd{font:13px Tahoma,Arial,sans-serif;display:inline-block;padding:3px 6px 4px;box-shadow:inset 1px 1px white,inset -1px -1px #555;border-radius:2px;background:#d9d9d9}
+select{appearance:none;box-shadow:var(--inset);padding:4px 31px 4px 9px;background:white;font-size:14px}
+label{position:relative}
+label:after{content:"";position:absolute;top:2px;right:2px;bottom:2px;width:24px;box-shadow:var(--raised);background:var(--silver) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5'%3E%3Cpath d='M0 0H10L5 5Z'/%3E%3C/svg%3E") center/10px 5px no-repeat;pointer-events:none}
+select:disabled{background:#ddd;cursor:default}
+dialog{max-width:min(94vw,400px);color:black}
+dialog::backdrop{background:#0005}
+article{padding:4px 16px 12px;line-height:1.45}
+article p:last-child{font-size:12px;margin:16px 0 0}
+dialog form{text-align:center;margin:0 0 12px}
+dialog button{min-width:85px}
+#pad{display:none}
+body.large main{width:min(100vw,calc((100dvh - 95px)*4/3 + 14px))}
+body.large{background:black}
+@media(max-width:740px),(max-height:610px){.controls{display:none}main,body.large main{width:min(100vw - 8px,calc((100dvh - 100px)*4/3 + 14px))}}
+@media(max-width:740px),(max-height:610px),(pointer:coarse) and (orientation:portrait){#expand{display:none}}
+@media(pointer:coarse) and (orientation:portrait){
+  #pad{display:grid;grid-template-columns:repeat(3,62px);grid-template-rows:repeat(2,54px);gap:3px;justify-content:center;padding:16px 0}
+  #pad button{font-size:26px;font-weight:bold}
+  #pad button:first-child{grid-column:2}
+  #pad button:nth-child(2){grid-column:1}
+  #action,select{min-height:40px}
+  .controls{display:none}
+  main,body.large main{width:min(98vw,calc((100dvh - 260px)*4/3 + 14px))}
+}
+</style>
+</head>
+<body>
+<main class="window">
+<header><img alt="" src="data:image/x-icon;base64,ICON_BASE64"><strong>TKKN.EXE</strong>
+<button id="help" aria-label="How to play" title="How to play">?</button>
+<button id="expand" aria-label="Maximize" title="Maximize" aria-pressed="false"></button></header>
+<div class="display"><canvas width="320" height="240" aria-label="TKKN game. Press Enter to start and move with the arrow keys."></canvas></div>
+<footer>
+<button id="action"><span id="symbol"></span><span id="name">Start</span></button>
+<div class="controls"><span class="hint"><kbd>← ↑ ↓ →</kbd> Move</span><span class="hint"><kbd>Space</kbd> Pause</span></div>
+<label><select aria-label="Starting bullet count" title="Choose difficulty on the title screen">
+<option value="chicken">30 bullets</option><option value="reset" selected>50 bullets</option>
+<option value="hequil">100 bullets</option><option value="butterfly">200 bullets</option>
+</select></label>
+</footer>
+<div id="pad" aria-label="Movement controls">
+<button data-key="38" aria-label="Up">↑</button><button data-key="37" aria-label="Left">←</button><button data-key="40" aria-label="Down">↓</button><button data-key="39" aria-label="Right">→</button>
+</div>
+</main>
+<dialog class="window"><header>How to play</header>
+<article>
+<p>Keep your ship clear of the bullets for as long as you can. Choose a starting bullet count on the title screen.</p>
+<p>Move with the <b>arrow keys</b> or drag on the playfield. Press <b>Enter</b> or <b>Space</b> to start, pause, resume or advance past the results.</p>
+<p>The upper left shows close calls. The upper right warns of special attacks. The results show survival time (生存時間) and bullet count (弾数).</p>
+<p>特訓 Ver 0.02β · © 1999 びいっ!</p>
+</article><form method="dialog"><button autofocus>OK</button></form></dialog>
+<noscript>Enable JavaScript to play TKKN.</noscript>
+<script>
+'use strict';
+const binary = 'WASM_BASE64';
+const $ = selector => document.querySelector(selector);
+const canvas = $('canvas'), ctx = canvas.getContext('2d', {alpha:false});
+const image = ctx.createImageData(320,240);
+const action = $('#action'), level = $('select'), help = $('dialog'), expand = $('#expand');
+const commands = {Enter:13, ' ':32, Escape:27, ArrowLeft:37, ArrowUp:38, ArrowRight:39, ArrowDown:40};
+const labels = ['Start','Pause','Next','Next','Resume'];
+let game, pixels, last, pending, lastState = -1;
+const held = new Set();
+
+function refresh(ms=0) {
+    if (game.tick(ms)) {
+        const data = image.data;
+        for (let i=0, j=0; i<pixels.length; i++) {
+            const c = pixels[i];
+            data[j++] = (c>>16)&255;
+            data[j++] = (c>>8)&255;
+            data[j++] = c&255;
+            data[j++] = 255;
+        }
+        ctx.putImageData(image,0,0);
+    }
+    const state = game.status();
+    if (state !== lastState) {
+        $('#name').textContent = labels[state];
+        action.classList.toggle('playing',state===1);
+        level.disabled = state!==0;
+        canvas.style.cursor = state===1 ? 'crosshair' : 'pointer';
+        lastState = state;
+    }
+    if (!state) level.selectedIndex = [30,50,100,200].indexOf(game.difficulty());
+    if (state===1 && !pending) {
+        last = performance.now();
+        pending = requestAnimationFrame(frame);
+    }
+}
+function frame(t) {
+    pending = null;
+    const ms = Math.max(0,Math.floor(t-last));
+    const next = last+ms;
+    refresh(Math.min(100,ms));
+    last = next;
+}
+function press(code,down) {
+    if (!game || !code || held.has(code)===down) return;
+    if (down) held.add(code); else held.delete(code);
+    game.input(code,down);
+    refresh();
+}
+function tap(code) { press(code,true); press(code,false); }
+function pause() {
+    if (!game) return;
+    for (const code of held) press(code,false);
+    if (game.status()===1) tap(27);
+}
+function keyboard(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || help.open || e.target===level) return;
+    if (e.target instanceof HTMLButtonElement && ['Enter',' '].includes(e.key)) return;
+    const code = commands[e.key] || (/^[a-z?]$/i.test(e.key) && e.key.toUpperCase().charCodeAt(0));
+    if (!code) return;
+    e.preventDefault();
+    if (!e.repeat) press(code,e.type==='keydown');
+}
+addEventListener('keydown',keyboard);
+addEventListener('keyup',keyboard);
+addEventListener('blur',pause);
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) pause(); });
+action.onclick = ()=>{ action.blur(); tap(13); };
+level.onchange = ()=>{
+    const command = level.value;
+    for (const c of command.toUpperCase()) tap(c.charCodeAt(0));
+    level.blur();
+};
+$('#help').onclick = ()=>{ pause(); help.showModal(); };
+help.onclose = ()=>$('#help').blur();
+expand.onclick = ()=>{
+    const large = document.body.classList.toggle('large');
+    expand.setAttribute('aria-pressed',String(large));
+    expand.title = large ? 'Restore' : 'Maximize';
+    expand.setAttribute('aria-label',expand.title);
+    expand.blur();
+};
+for (const button of document.querySelectorAll('#pad button')) {
+    button.onpointerdown = e=>{
+        e.preventDefault();
+        button.setPointerCapture(e.pointerId);
+        button.classList.add('pressed');
+        press(+button.dataset.key,true);
+    };
+    button.onlostpointercapture = ()=>{
+        button.classList.remove('pressed');
+        press(+button.dataset.key,false);
+    };
+}
+let drag;
+canvas.onpointerdown = e=>{
+    if (!game || !e.isPrimary || e.button!==0) return;
+    e.preventDefault();
+    level.blur();
+    if (game.status()!==1) tap(13);
+    if (game.status()===1) {
+        canvas.setPointerCapture(e.pointerId);
+        drag = [e.clientX,e.clientY];
+    }
+};
+canvas.onpointermove = e=>{
+    if (!drag || !e.isPrimary) return;
+    const dx=e.clientX-drag[0], dy=e.clientY-drag[1];
+    press(37,dx < -8); press(39,dx > 8);
+    press(38,dy < -8); press(40,dy > 8);
+};
+canvas.onlostpointercapture = ()=>{
+    drag = null;
+    for (const direction of [37,38,39,40]) press(direction,false);
+};
+WebAssembly.instantiate(Uint8Array.from(atob(binary),c=>c.charCodeAt(0))).then(({instance})=>{
+    game = instance.exports;
+    pixels = new Uint32Array(game.memory.buffer,game.screen(),320*240);
+    game.init(1+Math.floor(Math.random()*10000000));
+    refresh();
+}).catch(error=>{
+    $('#name').textContent='Could not load TKKN';
+    console.error(error);
+});
+</script>
+</body>
+</html>

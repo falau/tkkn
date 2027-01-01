@@ -1,0 +1,10 @@
+.DS_Store
+/.tkkn-git/
+/build/
+*.app/
+*.dSYM/
+/web/dist/
+/web/index.html
+__pycache__/
+.venv/
+.ruff_cache/
