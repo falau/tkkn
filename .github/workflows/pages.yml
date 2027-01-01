@@ -17,15 +17,15 @@ jobs:
     # The offline page embeds glyphs rendered by Core Text at build time.
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
       - name: Install translator dependencies
         run: python3 -m pip install ./translate
       - name: Translate the original game
@@ -33,7 +33,7 @@ jobs:
       - name: Build and test the static page
         # Apple Clang builds the Core Text tool but lacks the wasm32 target.
         run: WASM_CC="$(brew --prefix llvm@18)/bin/clang" ./build.sh web
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
 
@@ -48,6 +48,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
