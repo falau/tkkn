@@ -19,7 +19,9 @@ class Insn(c.Structure):
 
 library = Path("/opt/homebrew/opt/capstone/lib/libcapstone.5.dylib")
 if not library.exists():
-    sys.exit("Install the translator dependencies with python3 -m pip install ./translate")
+    sys.exit(
+        "Install the translator dependencies with python3 -m pip install ./translate"
+    )
 cs = c.CDLL(str(library))
 handle = c.c_size_t()
 if cs.cs_open(3, 4, c.byref(handle)):  # CS_ARCH_X86, CS_MODE_32

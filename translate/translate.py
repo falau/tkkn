@@ -1,10 +1,10 @@
 """Recompile the supplied Tokkun build to C. Capstone runs only at build time."""
 
 import hashlib
-from contextlib import redirect_stdout
 import re
 import struct
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -27,7 +27,9 @@ else:
         offset = pc - 0x400C00
         if not 0x400 <= offset < 0x5800:
             raise ValueError(hex(pc))
-        _, size, op, args = next(decoder.disasm_lite(exe[offset:offset+16], pc, count=1))
+        _, size, op, args = next(
+            decoder.disasm_lite(exe[offset : offset + 16], pc, count=1)
+        )
         return op, args.split(", "), pc + size
 
 
@@ -217,7 +219,11 @@ dispatch:
 
     # Only constant data is needed at runtime. No Windows loader or executable.
     print("static void loadData(void) {")
-    for start, end in [(0x401000, 0x401078), (0x4051F8, 0x406050), (0x408000, 0x409000)]:
+    for start, end in [
+        (0x401000, 0x401078),
+        (0x4051F8, 0x406050),
+        (0x408000, 0x409000),
+    ]:
         offset = start - (0x400C00 if start < 0x408000 else 0x401E00)
         print(f"    memcpy(ptr({start:#x}), (const uint8_t[]){{")
         for pos in range(offset, offset + end - start, 16):
@@ -229,6 +235,7 @@ dispatch:
         print(f"    }}, {end - start});")
     print("}")
 
+
 # Window icon from resource group 101, shared by both builds.
 rva, length = struct.unpack_from("<II", exe, 0x75F0)
 ico = struct.pack("<HHHBBBBHHII", 0, 1, 1, 32, 32, 16, 0, 1, 4, length, 22)
@@ -236,4 +243,4 @@ output = root / "build" / "translated"
 output.mkdir(parents=True, exist_ok=True)
 with (output / "tkkn.h").open("w") as header, redirect_stdout(header):
     write_header()
-(output / "icon.ico").write_bytes(ico + exe[rva-0x4C00:rva-0x4C00+length])
+(output / "icon.ico").write_bytes(ico + exe[rva - 0x4C00 : rva - 0x4C00 + length])
