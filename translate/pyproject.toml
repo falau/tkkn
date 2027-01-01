@@ -1,0 +1,9 @@
+[project]
+name = "tkkn-translate"
+version = "0.1.0"
+description = "Translate the original TKKN Win32 executable to C and extract its icon"
+requires-python = ">=3.10"
+dependencies = ["capstone>=5.0.3,<6"]
+
+[tool.setuptools]
+py-modules = []

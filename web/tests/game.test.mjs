@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-const page = readFileSync(process.argv[2] ?? 'web/index.html', 'utf8');
+const page = readFileSync(process.argv[2] ?? 'web/dist/index.html', 'utf8');
 const encoded = page.match(/const binary = '([\w+/=]+)'/)[1];
 const { instance } = await WebAssembly.instantiate(Buffer.from(encoded, 'base64'));
 const game = instance.exports;

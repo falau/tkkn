@@ -1,54 +1,34 @@
 """Recompile the supplied Tokkun build to C. Capstone runs only at build time."""
 
-import ctypes as c
 import hashlib
+from contextlib import redirect_stdout
 import re
 import struct
 import sys
 from pathlib import Path
 
-exe = Path("TKKN.EXE").read_bytes()
+root = Path(__file__).resolve().parents[1]
+exe = (root / "original" / "TKKN.EXE").read_bytes()
 if (
     hashlib.sha256(exe).hexdigest()
     != "a5345d731e3071a9a7c508aabef7d600b9d358b853cb2eeca0a2305c262cd7df"
 ):
-    sys.exit("This translator requires the original TKKN.EXE 0.02 beta in this folder.")
+    sys.exit("This translator requires the original TKKN.EXE 0.02 beta in original/.")
 
 
-class Insn(c.Structure):
-    _fields_ = [
-        ("id", c.c_uint),
-        ("address", c.c_uint64),
-        ("size", c.c_uint16),
-        ("bytes", c.c_byte * 24),
-        ("name", c.c_char * 32),
-        ("args", c.c_char * 160),
-        ("detail", c.c_void_p),
-    ]
+try:
+    from capstone import CS_ARCH_X86, CS_MODE_32, Cs
+except ModuleNotFoundError:
+    from system_capstone import decode
+else:
+    decoder = Cs(CS_ARCH_X86, CS_MODE_32)
 
-
-cs = c.CDLL("/opt/homebrew/opt/capstone/lib/libcapstone.5.dylib")
-handle = c.c_size_t()
-if cs.cs_open(3, 4, c.byref(handle)):  # CS_ARCH_X86, CS_MODE_32
-    sys.exit("Cannot initialize Capstone 5")
-
-
-def decode(pc):
-    p = c.POINTER(Insn)()
-    offset = pc - 0x400C00
-    if not 0x400 <= offset < 0x5800 or not cs.cs_disasm(
-        handle,
-        exe[offset : offset + 16],
-        c.c_size_t(16),
-        c.c_uint64(pc),
-        c.c_size_t(1),
-        c.byref(p),
-    ):
-        raise ValueError(hex(pc))
-    ins = p.contents
-    result = ins.name.decode(), ins.args.decode().split(", "), pc + ins.size
-    cs.cs_free(p, 1)
-    return result
+    def decode(exe, pc):
+        offset = pc - 0x400C00
+        if not 0x400 <= offset < 0x5800:
+            raise ValueError(hex(pc))
+        _, size, op, args = next(decoder.disasm_lite(exe[offset:offset+16], pc, count=1))
+        return op, args.split(", "), pc + size
 
 
 def u32(offset):
@@ -87,7 +67,7 @@ apis = set()
 while pending:
     pc = pending.pop()
     while pc not in code:
-        op, args, after = code[pc] = decode(pc)
+        op, args, after = code[pc] = decode(exe, pc)
         a = args[0]
         if op == "call" or op.startswith("j"):
             if a.startswith("0x"):
@@ -217,33 +197,43 @@ def translate(pc, op, args, after):
     raise ValueError((hex(pc), op, args))
 
 
-print("enum Service {", ", ".join("API_" + s for s in sorted(apis)), "};")
-print("""static uint32_t service(enum Service, const uint32_t *);
+def write_header():
+    print("enum Service {", ", ".join("API_" + s for s in sorted(apis)), "};")
+    print("""static uint32_t service(enum Service, const uint32_t *);
 static void run(uint32_t pc, uint32_t esp) {
     uint32_t eax=0, ebx=0, ecx=0, edx=0, esi=0, edi=0, ebp=0, l=0, r=0;
     esp-=4; M32(esp)=0;
 dispatch:
     switch(pc) {
     case 0: return;""")
-for pc in sorted(returns.union(entries)):
-    print(f"    case {pc:#x}: goto L{pc:x};")
-print("    default: abort(); }")
-for pc, ins in sorted(code.items()):
-    if pc in targets or pc in returns:
-        print(f"L{pc:x}: ;")
-    print("    " + translate(pc, *ins))
-print("}")
+    for pc in sorted(returns.union(entries)):
+        print(f"    case {pc:#x}: goto L{pc:x};")
+    print("    default: abort(); }")
+    for pc, ins in sorted(code.items()):
+        if pc in targets or pc in returns:
+            print(f"L{pc:x}: ;")
+        print("    " + translate(pc, *ins))
+    print("}")
 
-# Only constant data is needed at runtime. No Windows loader or executable.
-print("static void loadData(void) {")
-for start, end in [(0x401000, 0x401078), (0x4051F8, 0x406050), (0x408000, 0x409000)]:
-    offset = start - (0x400C00 if start < 0x408000 else 0x401E00)
-    print(f"    memcpy(ptr({start:#x}), (const uint8_t[]){{")
-    for pos in range(offset, offset + end - start, 16):
-        print(
-            "        "
-            + ",".join(map(str, exe[pos : min(pos + 16, offset + end - start)]))
-            + ","
-        )
-    print(f"    }}, {end - start});")
-print("}")
+    # Only constant data is needed at runtime. No Windows loader or executable.
+    print("static void loadData(void) {")
+    for start, end in [(0x401000, 0x401078), (0x4051F8, 0x406050), (0x408000, 0x409000)]:
+        offset = start - (0x400C00 if start < 0x408000 else 0x401E00)
+        print(f"    memcpy(ptr({start:#x}), (const uint8_t[]){{")
+        for pos in range(offset, offset + end - start, 16):
+            print(
+                "        "
+                + ",".join(map(str, exe[pos : min(pos + 16, offset + end - start)]))
+                + ","
+            )
+        print(f"    }}, {end - start});")
+    print("}")
+
+# Window icon from resource group 101, shared by both builds.
+rva, length = struct.unpack_from("<II", exe, 0x75F0)
+ico = struct.pack("<HHHBBBBHHII", 0, 1, 1, 32, 32, 16, 0, 1, 4, length, 22)
+output = root / "build" / "translated"
+output.mkdir(parents=True, exist_ok=True)
+with (output / "tkkn.h").open("w") as header, redirect_stdout(header):
+    write_header()
+(output / "icon.ico").write_bytes(ico + exe[rva-0x4C00:rva-0x4C00+length])
