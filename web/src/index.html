@@ -15,7 +15,13 @@ button,select{cursor:pointer;min-height:29px;padding:4px 12px}
 button:active,.pressed{box-shadow:var(--inset);padding:5px 11px 3px 13px}
 button:focus-visible,select:focus-visible{outline:1px dotted black;outline-offset:-5px}
 button,canvas{touch-action:none}
-main{width:min(814px,96vw,calc((100vh - 138px)*4/3 + 14px));width:min(814px,96vw,calc((100dvh - 138px)*4/3 + 14px))}
+/* 150% preserves the previous 800 x 600 playfield and its responsive limits. */
+main{
+  --base:min(800px,96vw - 14px,(100dvh - 138px)*4/3);
+  --fit:min(100vw - 22px,(100dvh - 100px)*4/3);
+  width:calc(min(var(--fit),var(--base)*var(--scale,1)) + 14px);
+  container-type:inline-size;
+}
 header{background:linear-gradient(100deg,#000080 0%,#143f9b 50%,#1084d0 100%);height:30px;color:white;font:bold 15px Tahoma,Arial,sans-serif;display:flex;align-items:center;padding:0 4px;gap:4px}
 header img{width:22px;height:22px;image-rendering:pixelated;margin-right:3px}
 header strong{flex:1}
@@ -25,11 +31,12 @@ header button:active{padding:1px 0 0 1px}
 #expand[aria-pressed=true]:before{width:8px;height:6px;box-shadow:2px -2px silver,4px -4px black}
 .display{box-shadow:var(--inset);padding:2px;margin:5px 0 0}
 canvas{display:block;width:100%;height:auto;background:black;image-rendering:pixelated;cursor:pointer}
-footer,.hint,#action,.controls{display:flex;align-items:center}
+footer,.hint,#action,.controls,.settings{display:flex;align-items:center}
 footer{padding:6px 2px 2px;gap:12px;justify-content:space-between}
 #action{gap:9px;min-width:109px;justify-content:center;font-weight:bold}
 #symbol{width:0;height:0;border-left:10px solid #006600;border-top:6px solid transparent;border-bottom:6px solid transparent}
 #action.playing #symbol{width:10px;height:12px;border:0;border-left:4px solid navy;border-right:4px solid navy}
+.settings{gap:6px}
 .controls{gap:20px;font-size:13px}
 .hint{gap:6px}
 kbd{font:13px Tahoma,Arial,sans-serif;display:inline-block;padding:3px 6px 4px;box-shadow:inset 1px 1px white,inset -1px -1px #555;border-radius:2px;background:#d9d9d9}
@@ -46,7 +53,15 @@ dialog button{min-width:85px}
 #pad{display:none}
 body.large main{width:min(100vw,calc((100dvh - 95px)*4/3 + 14px))}
 body.large{background:black}
-@media(max-width:740px),(max-height:610px){.controls{display:none}main,body.large main{width:min(100vw - 8px,calc((100dvh - 100px)*4/3 + 14px))}}
+@container (max-width:590px){.controls{display:none}}
+@container (max-width:335px){
+  footer{flex-direction:column;gap:6px}
+  #action,.settings{width:100%;justify-content:center}
+}
+@container (max-width:210px){
+  .settings{flex-wrap:wrap}
+}
+@media(max-width:740px),(max-height:610px){main{--base:var(--fit)}}
 @media(max-width:740px),(max-height:610px),(pointer:coarse) and (orientation:portrait){#expand{display:none}}
 @media(pointer:coarse) and (orientation:portrait){
   #pad{display:grid;grid-template-columns:repeat(3,62px);grid-template-rows:repeat(2,54px);gap:3px;justify-content:center;padding:16px 0}
@@ -55,7 +70,7 @@ body.large{background:black}
   #pad button:nth-child(2){grid-column:1}
   #action,select{min-height:40px}
   .controls{display:none}
-  main,body.large main{width:min(98vw,calc((100dvh - 260px)*4/3 + 14px))}
+  main{--fit:min(98vw - 14px,(100dvh - 260px)*4/3);--base:var(--fit)}
 }
 </style>
 </head>
@@ -68,10 +83,17 @@ body.large{background:black}
 <footer>
 <button id="action"><span id="symbol"></span><span id="name">Start</span></button>
 <div class="controls"><span class="hint"><kbd>← ↑ ↓ →</kbd> Move</span><span class="hint"><kbd>Space</kbd> Pause</span></div>
-<label><select aria-label="Starting bullet count" title="Choose difficulty on the title screen">
+<div class="settings">
+<label><select id="size" aria-label="Window size" title="Window size">
+<option value="75">75%</option><option value="100">100%</option>
+<option value="125">125%</option><option value="150" selected>150%</option>
+<option value="200">200%</option>
+</select></label>
+<label><select id="level" aria-label="Starting bullet count" title="Choose difficulty on the title screen">
 <option value="chicken">30 bullets</option><option value="reset" selected>50 bullets</option>
 <option value="hequil">100 bullets</option><option value="butterfly">200 bullets</option>
 </select></label>
+</div>
 </footer>
 <div id="pad" aria-label="Movement controls">
 <button data-key="38" aria-label="Up">↑</button><button data-key="37" aria-label="Left">←</button><button data-key="40" aria-label="Down">↓</button><button data-key="39" aria-label="Right">→</button>
@@ -91,7 +113,7 @@ const binary = 'WASM_BASE64';
 const $ = selector => document.querySelector(selector);
 const canvas = $('canvas'), ctx = canvas.getContext('2d', {alpha:false});
 const image = ctx.createImageData(320,240);
-const action = $('#action'), level = $('select'), help = $('dialog'), expand = $('#expand');
+const action = $('#action'), level = $('#level'), size = $('#size'), help = $('dialog'), expand = $('#expand');
 const commands = {Enter:13, ' ':32, Escape:27, ArrowLeft:37, ArrowUp:38, ArrowRight:39, ArrowDown:40};
 const labels = ['Start','Pause','Next','Next','Resume'];
 let game, pixels, last, pending, lastState = -1;
@@ -143,7 +165,7 @@ function pause() {
     if (game.status()===1) tap(27);
 }
 function keyboard(e) {
-    if (e.metaKey || e.ctrlKey || e.altKey || help.open || e.target===level) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || help.open || e.target instanceof HTMLSelectElement) return;
     if (e.target instanceof HTMLButtonElement && ['Enter',' '].includes(e.key)) return;
     const code = commands[e.key] || (/^[a-z?]$/i.test(e.key) && e.key.toUpperCase().charCodeAt(0));
     if (!code) return;
@@ -162,12 +184,18 @@ level.onchange = ()=>{
 };
 $('#help').onclick = ()=>{ pause(); help.showModal(); };
 help.onclose = ()=>$('#help').blur();
-expand.onclick = ()=>{
-    const large = document.body.classList.toggle('large');
+function maximize(large) {
+    document.body.classList.toggle('large',large);
     expand.setAttribute('aria-pressed',String(large));
     expand.title = large ? 'Restore' : 'Maximize';
     expand.setAttribute('aria-label',expand.title);
     expand.blur();
+}
+expand.onclick = ()=>maximize(!document.body.classList.contains('large'));
+size.onchange = ()=>{
+    maximize(false);
+    $('main').style.setProperty('--scale',Number(size.value)/150);
+    size.blur();
 };
 for (const button of document.querySelectorAll('#pad button')) {
     button.onpointerdown = e=>{
@@ -186,6 +214,7 @@ canvas.onpointerdown = e=>{
     if (!game || !e.isPrimary || e.button!==0) return;
     e.preventDefault();
     level.blur();
+    size.blur();
     if (game.status()!==1) tap(13);
     if (game.status()===1) {
         canvas.setPointerCapture(e.pointerId);

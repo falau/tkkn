@@ -16,7 +16,8 @@ static uint32_t checksum(void) {
 }
 
 static void testView(void) {
-    GameView *view = [[GameView alloc] initWithFrame:NSMakeRect(0, 0, 960, 720)];
+    GameView *view = [[GameView alloc] initWithFrame:initialGameFrame()];
+    assert(NSEqualSizes(view.bounds.size, NSMakeSize(320, 240)));
     NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown
                                       location:NSZeroPoint
                                  modifierFlags:0
@@ -36,8 +37,8 @@ static void testView(void) {
     assert(paused);
     NSBitmapImageRep *bitmap =
         [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
-                                                pixelsWide:960
-                                                pixelsHigh:720
+                                                pixelsWide:view.bounds.size.width
+                                                pixelsHigh:view.bounds.size.height
                                              bitsPerSample:8
                                            samplesPerPixel:4
                                                   hasAlpha:YES

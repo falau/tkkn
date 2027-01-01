@@ -134,6 +134,10 @@ static void makeMenu(void) {
     NSApp.mainMenu = bar;
 }
 
+static NSRect initialGameFrame(void) {
+    return NSMakeRect(0, 0, Width, Height);
+}
+
 #include "test.m"
 
 int main(int argc, const char **argv) {
@@ -147,7 +151,7 @@ int main(int argc, const char **argv) {
         makeMenu();
         now = 1 + arc4random_uniform(10000000);
         startGame();
-        NSRect frame = NSMakeRect(0, 0, Width * 3, Height * 3);
+        NSRect frame = initialGameFrame();
         NSWindow *window = [[NSWindow alloc]
             initWithContentRect:frame
                       styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
